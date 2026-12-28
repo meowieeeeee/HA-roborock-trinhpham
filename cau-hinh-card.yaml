@@ -1,0 +1,57 @@
+type: custom:roborock-buddy-card
+split: false
+language: vi
+map_areas:
+  - name: Phòng làm việc
+    type: room
+    cm: [-360, -295, 410, 280]
+  - name: Ban công
+    type: room
+    cm: [-360, -15, 130, 315]
+  - name: Giường
+    type: bed
+    cm: [-190, -595, 215, 210]
+  - name: Tủ quần áo
+    type: wardrobe
+    cm: [[25, -590, 240, 40], [200, -550, 65, 65]]
+  - name: WC master
+    type: room
+    cm: [265, -600, 160, 300]
+  - name: Tắm
+    type: floor
+    cm: [265, -595, 160, 110]
+  - type: wall
+    cm: [330, -480, 95, 0]
+  - name: WC
+    type: room
+    cm: [165, -185, 265, 130]
+  - name: Tắm
+    type: floor
+    cm: [345, -185, 85, 130]
+  - type: wall
+    cm: [340, -185, 0, 70]
+  - name: Khu giặt & sấy
+    type: room
+    cm: [165, -300, 260, 115]
+  - name: Tủ quần áo
+    type: wardrobe
+    cm: [170, -380, 95, 80]
+  - name: Tủ lạnh
+    type: fridge
+    cm: [165, -55, 80, 75]
+  - name: Bếp
+    type: kitchen
+    cm: [[245, -55, 185, 75], [365, 20, 65, 125]]
+  - type: floor
+    cm: [330, 145, 95, 155]
+  - name: Cửa ra vào
+    type: door
+    cm: [425, 180, 0, 95]
+  - type: open
+    cm: [-230, -10, 0, 310]
+  - name: Phòng khách
+    type: floor
+    cm: [-115, 160, 60, 40]
+  - name: Phòng bếp
+    type: floor
+    cm: [215, 160, 60, 40]
