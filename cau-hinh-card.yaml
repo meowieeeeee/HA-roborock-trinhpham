@@ -8,26 +8,24 @@ map_areas:
   - name: Ban công
     type: room
     cm: [-360, -15, 130, 315]
+  - type: room
+    cm: [-360, -600, 625, 300]
   - name: Giường
     type: bed
     cm: [-190, -595, 215, 210]
   - name: Tủ quần áo
     type: wardrobe
-    cm: [[25, -590, 240, 40], [200, -550, 65, 65]]
+    cm: [[70, -590, 195, 40], [200, -550, 65, 65]]
+  - type: block
+    cm: [25, -590, 45, 40]
   - name: WC master
     type: room
     cm: [265, -600, 160, 300]
-  - name: Tắm
-    type: floor
-    cm: [265, -595, 160, 110]
   - type: wall
     cm: [330, -480, 95, 0]
   - name: WC
     type: room
     cm: [165, -185, 265, 130]
-  - name: Tắm
-    type: floor
-    cm: [345, -185, 85, 130]
   - type: wall
     cm: [340, -185, 0, 70]
   - name: Khu giặt & sấy
