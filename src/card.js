@@ -199,11 +199,14 @@ const robotArt = (mode, kind = "wash", dry = false, full = false) => {
 // ---- your own photo instead of the drawing (pictures: in the config). Nothing is known about what's where in a photo, so what the
 // robot is doing shows in the strip above it, and the tank warnings as badges in the corner ----
 const isHome = (mode, kind) => kind !== "none" && ["docked", "charging", "washing", "drying", "emptying"].includes(mode);
-const checkPictures = p => {   // one path for everything, or { dock, robot }; anything else is left out, so a typo keeps the drawing
+const BUILT_IN = {/*@PICTURES@*/};   // src/pictures/dock.* and robot.*, put here by build.py; without them the card uses the drawing
+// one path for everything, or { dock, robot }; false = the drawing. Gives what to try for each, in order: the path from the config, then the built-in photo
+const checkPictures = p => {
+  if (p === false) return { dock: [], robot: [] };
   const one = v => { if (v == null) return null; if (typeof v === "string" && /^(\/(?!\/)|https?:\/\/|data:image\/)/i.test(v.trim())) return v.trim();
     console.warn("Roborock Buddy: pictures needs a path such as /local/robot/dock.webp, not", v); return null; };
   const all = typeof p === "object" && p ? null : one(p), dock = all || one(p?.dock), robot = all || one(p?.robot);
-  return dock || robot ? { dock: dock || robot, robot: robot || dock } : null;
+  return { dock: [dock || robot, BUILT_IN.dock || BUILT_IN.robot].filter(Boolean), robot: [robot || dock, BUILT_IN.robot || BUILT_IN.dock].filter(Boolean) };
 };
 const PHOTOS = new Map();   // path -> { src, w, h } once it has loaded, or the promise for it
 const loadPhoto = src => {
@@ -215,6 +218,7 @@ const loadPhoto = src => {
   }));
   return PHOTOS.get(src);
 };
+const firstPhoto = async list => { for (const src of list) { const ph = await loadPhoto(src); if (ph) return ph; } return null; };
 // a light behind it in the colour of the robot's state, so a black robot stands out on a dark card, and a shadow that puts it on the floor
 const PHOTO_DEFS = `<defs><radialGradient id="rbbBack"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".55" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
 <radialGradient id="rbbTint"><stop offset="0" class="tintstop" stop-opacity=".42"/><stop offset=".6" class="tintstop" stop-opacity=".13"/><stop offset="1" class="tintstop" stop-opacity="0"/></radialGradient>
@@ -611,7 +615,7 @@ const I18N_OBS = { childList: true, subtree: true, characterData: true, attribut
 class RobotVacCard extends HTMLElement {
   constructor() { super(); this._config = {}; this._sel = new Set(); this._rooms = null; }
   setConfig(c) {
-    const old = this._config && this._look(); this._config = { bin_every: 2, ...c }; this._areas = Map3D.checkAreas(c?.map_areas); this._pics = checkPictures(c?.pictures); this._m3src = null; if (this._built) this._sync3d();
+    const old = this._config && this._look(); this._config = { bin_every: 2, ...c }; this._areas = Map3D.checkAreas(c?.map_areas); this._pics = checkPictures(c?.pictures); if (this._built) this.shadowRoot.getElementById("art").dataset.k = ""; this._m3src = null; if (this._built) this._sync3d();
     if (old && old !== this._look() && this._hass) this._render();
   }
   _look() { return String(this._config?.style || "").toLowerCase() === "native" ? "native" : "clean"; }   // style: native, anything else is the normal look
@@ -1566,14 +1570,14 @@ class RobotVacCard extends HTMLElement {
       : v.state !== "docked" ? "idle" : /wash/.test(status || "") ? "washing" : status === "emptying_the_bin" ? "emptying"
       : drying || status === "air_drying_stopping" ? "drying" : status === "charging" ? "charging" : "docked";
     this._dockLearn(status);
-    const kind = this._dockKind(), artBox = r.getElementById("art"), dry = [/water_shortage/, /clean_water_box|clean_box_empty/].some(re => this._st(this._find("binary_sensor", re))?.state === "on") || dockErr === "water_empty", full = this._st(this._find("binary_sensor", /dirty_water_box|dirty_box_full/))?.state === "on" || dockErr === "waste_water_tank_full", artKey = kind + "/" + mode + (dry ? "/dry" : "") + (full ? "/full" : ""), own = this._pics?.[isHome(mode, kind) ? "dock" : "robot"] || "";
+    const kind = this._dockKind(), artBox = r.getElementById("art"), dry = [/water_shortage/, /clean_water_box|clean_box_empty/].some(re => this._st(this._find("binary_sensor", re))?.state === "on") || dockErr === "water_empty", full = this._st(this._find("binary_sensor", /dirty_water_box|dirty_box_full/))?.state === "on" || dockErr === "waste_water_tank_full", artKey = kind + "/" + mode + (dry ? "/dry" : "") + (full ? "/full" : "");
     const dv = h.devices?.[h.entities?.[this._v]?.device_id];   // the robot's own name (renamed from the card = device name_by_user)
     r.getElementById("robotName").textContent = this._config.robot_name || dv?.name_by_user || dv?.name || a.friendly_name || "Robot";
-    if (artBox.dataset.k !== artKey + own) {
-      artBox.dataset.k = artKey + own;
-      const draw = ph => { if (artBox.dataset.k === artKey + own) artBox.innerHTML = ph ? photoArt(ph, mode, kind, dry, full) : robotArt(mode, kind, dry, full); };   // no photo, or it didn't load: the drawing
-      const ph = own && loadPhoto(own);
-      if (ph instanceof Promise) ph.then(draw); else draw(ph);
+    if (artBox.dataset.k !== artKey) {
+      artBox.dataset.k = artKey;
+      const turn = this._artTurn = (this._artTurn || 0) + 1, pics = this._pics?.[isHome(mode, kind) ? "dock" : "robot"] || [];
+      const draw = ph => { if (turn === this._artTurn) artBox.innerHTML = ph ? photoArt(ph, mode, kind, dry, full) : robotArt(mode, kind, dry, full); };   // no photo, or none loaded: the drawing
+      if (pics.length) firstPhoto(pics).then(draw); else draw(null);
     }
     const pg = r.getElementById("prog"); pg.hidden = !(v.state === "cleaning" && prog > 0);
     r.getElementById("progbar").style.width = `${Math.min(100, prog || 0)}%`;

@@ -145,7 +145,7 @@ Every option is optional.
 | `skip` | Room IDs to leave out of the room list and "Clean all". | `[19]` |
 | `battery` | The battery sensor, if the card picks the wrong one or none. Normally found for you. | `sensor.dusty_bateria` |
 | `dock` | Force the picture: `wash`, `empty`, `charger` or `none`. Normally picked for you, or learned from what the robot does. | `empty` |
-| `pictures` | Your own photos instead of the drawing: `dock` (the robot in its dock) and `robot` (out cleaning). One path uses the same photo for both. See [below](#your-own-photo). | `/local/robot/dock.webp` |
+| `pictures` | Other photos than the built-in ones: `dock` (the robot in its dock) and `robot` (out cleaning). One path uses the same photo for both, `false` shows the drawing. See [below](#your-own-photo). | `/local/robot/dock.webp` |
 | `schedule` | `false` hides the schedule. | `false` |
 | `also_show` | Your own automations to list (with a switch) in the schedule. | `[automation.evening_clean]` |
 | `notify` | A notify service to tell you when a programme is skipped. | `notify.mobile_app_phone` |
@@ -164,7 +164,7 @@ If the robot has a camera entity in Home Assistant, a **Camera** button appears 
 
 ## Your own photo
 
-The drawing is a made-up robot and dock. To see your own model instead, put a photo of it in `config/www/robot/` (a PNG or WebP with the background removed looks best) and point the card at it. `/local/` is the web address of `config/www/`:
+This version comes with a photo of the robot in its dock and one of it on the floor, so there is nothing to set up. To use others, put `dock` and `robot` (`.webp`, `.png` or `.jpg`, with the background removed) in `src/pictures/` and run `python3 build.py`. Or leave the card as it is and point it at files in `config/www/`, which `/local/` stands for:
 
 ```yaml
 pictures:
@@ -172,7 +172,7 @@ pictures:
   robot: /local/robot/robot.webp   # the robot on the floor
 ```
 
-The photo gets a light behind it in the colour of the robot's state and a shadow under it. Charging, washing, drying, emptying and errors show above it, and a tank that needs attention as a badge in the corner. If a photo can't be loaded, the card goes back to the drawing. After replacing a photo with the same name, add `?v=2` to its path so the browser fetches the new one.
+The photo gets a light behind it in the colour of the robot's state and a shadow under it. Charging, washing, drying, emptying and errors show above it, and a tank that needs attention as a badge in the corner. If a file can't be loaded, the card uses its built-in photo. `pictures: false` shows the drawing. After replacing a file with the same name, add `?v=2` to its path so the browser fetches the new one.
 
 ## Filling in the 3D map
 

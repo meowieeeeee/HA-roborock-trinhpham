@@ -1,10 +1,6 @@
 type: custom:roborock-buddy-card
 split: false
 language: vi
-# Ảnh thật của robot (chép vào config/www/robot/). Chưa có ảnh thì thẻ vẫn hiện hình cũ.
-pictures:
-  dock: /local/robot/dock.webp     # robot nằm trong dock
-  robot: /local/robot/robot.webp   # robot ngoài sàn
 map_areas:
   - name: Phòng làm việc
     type: room
