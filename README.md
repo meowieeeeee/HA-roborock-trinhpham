@@ -145,6 +145,7 @@ Every option is optional.
 | `skip` | Room IDs to leave out of the room list and "Clean all". | `[19]` |
 | `battery` | The battery sensor, if the card picks the wrong one or none. Normally found for you. | `sensor.dusty_bateria` |
 | `dock` | Force the picture: `wash`, `empty`, `charger` or `none`. Normally picked for you, or learned from what the robot does. | `empty` |
+| `pictures` | Your own photos instead of the drawing: `dock` (the robot in its dock) and `robot` (out cleaning). One path uses the same photo for both. See [below](#your-own-photo). | `/local/robot/dock.webp` |
 | `schedule` | `false` hides the schedule. | `false` |
 | `also_show` | Your own automations to list (with a switch) in the schedule. | `[automation.evening_clean]` |
 | `notify` | A notify service to tell you when a programme is skipped. | `notify.mobile_app_phone` |
@@ -159,7 +160,19 @@ The Roborock app can vacuum the whole job first and mop it afterwards. Home Assi
 
 ## Robot camera
 
-If the robot has a camera entity in Home Assistant, a **Camera** button appears next to Find and opens the live picture. The built-in Roborock integration doesn't make one; [roborock-camera](https://github.com/pickeld/roborock-camera) (a separate HACS integration, for robots with remote viewing) does. The stream only runs while the pop-up is open.
+If the robot has a camera entity in Home Assistant, a **Camera** button appears next to Find and shows the live picture under the picture of the robot. Press it again, or the ×, to close it. The built-in Roborock integration doesn't make one; [roborock-camera](https://github.com/pickeld/roborock-camera) (a separate HACS integration, for robots with remote viewing) does. The stream only runs while the camera is open.
+
+## Your own photo
+
+The drawing is a made-up robot and dock. To see your own model instead, put a photo of it in `config/www/robot/` (a PNG or WebP with the background removed looks best) and point the card at it. `/local/` is the web address of `config/www/`:
+
+```yaml
+pictures:
+  dock: /local/robot/dock.webp     # the robot in its dock
+  robot: /local/robot/robot.webp   # the robot on the floor
+```
+
+The photo gets a light behind it in the colour of the robot's state and a shadow under it. Charging, washing, drying, emptying and errors show above it, and a tank that needs attention as a badge in the corner. If a photo can't be loaded, the card goes back to the drawing. After replacing a photo with the same name, add `?v=2` to its path so the browser fetches the new one.
 
 ## Filling in the 3D map
 

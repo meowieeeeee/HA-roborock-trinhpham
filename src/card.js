@@ -136,6 +136,11 @@ const artFullBadge = (x, y) => `<g class="fullbadge" transform="translate(${f1(x
 // a tank that needs attention: pulsing red outline and the warning
 const artTankAlert = (d, a, b) => { const [ax, ay] = d.at(a), [zx, zy] = d.at(b);
   return `<rect class="fx alertb" x="${ax}" y="${ay}" width="${f1(zx - ax)}" height="${f1(zy - ay)}" rx="${f1(d.k * 0.24)}" fill="#e5484d14" stroke="var(--error-color,#e5484d)" stroke-width="${f1(d.k * 0.09)}"/>` + artWarn((ax + zx) / 2, ay + (zy - ay) * 0.4, (zx - ax) * 0.2); };
+// what the dock is doing, drawn at x,y (u = size); shared by the drawn dock and your own photo
+const fxBolt = (x, y, u) => `<g transform="translate(${x} ${f1(y)}) scale(${f1(u)})"><path class="fx bolt" d="M3 -13l-9 13h6l-3 10 10-14h-6l3-9Z" fill="#ffd166" stroke="${ART_INK}" stroke-width="1.3" stroke-linejoin="round"/></g>`;
+const fxWarm = (x, y, u) => `<g class="fx warm" fill="none" stroke="#ffb35c" stroke-width="2.4" stroke-linecap="round">${[-20, 0, 20].map(o => `<path d="M${f1(x + o * u)} ${f1(y)}q-5 -6 0 -12t0 -12"/>`).join("")}</g>`;
+const fxDrops = (x, y, u) => `<g class="fx drops" fill="#6fc3ff">${[-18, 0, 18].map((o, i) => `<path d="M${f1(x + o * u)} ${f1(y - (i === 1 ? 10 : 4))}q3.5 6 0 8.5q-3.5 -2.5 0 -8.5Z"/>`).join("")}</g>`;
+const fxSwirl = (x, y, u) => `<g class="fx swirl" style="transform-origin:${x}px ${y}px" fill="none" stroke="#ffd166" stroke-width="2.4" stroke-linecap="round" transform-origin="${x} ${y}"><path d="M${f1(x - 12 * u)} ${f1(y - 5 * u)}a${f1(13 * u)} ${f1(13 * u)} 0 0 1 ${f1(23 * u)} -2"/><path d="M${f1(x + 12 * u)} ${f1(y + 5 * u)}a${f1(13 * u)} ${f1(13 * u)} 0 0 1 ${f1(-23 * u)} 2"/></g>`;
 // the dock, plus whatever it is doing: lights, charging bolt, warm air, water drops, emptying swirl and dust
 const artDock = (X, Y, k, mode, kind, dry, full) => {
   const low = dry && kind === "wash", brim = full && kind === "wash", d = artImg(low ? "washlow" : brim ? "washfull" : kind, X, Y, k), u = k / 18, [lx, ly] = d.at("led"), [bx, by] = d.at("bay"), [ox, oy] = d.at("over"), line = `stroke="${ART_INK}" stroke-width="1.3" stroke-linejoin="round"`;
@@ -152,10 +157,10 @@ const artDock = (X, Y, k, mode, kind, dry, full) => {
   s += `<circle cx="${lx}" cy="${ly}" r="${f1(k * 0.2)}" fill="#fff" opacity=".14"/><circle class="led" cx="${lx}" cy="${ly}" r="${f1(k * 0.09)}"/>`;
   if (low) s += artTankAlert(d, "tankA", "tankB");
   if (brim) s += artTankAlert(d, "dirtyA", "dirtyB");
-  if (mode === "charging") s += `<g transform="translate(${ox} ${f1(oy - 5)}) scale(${f1(u)})"><path class="fx bolt" d="M3 -13l-9 13h6l-3 10 10-14h-6l3-9Z" fill="#ffd166" ${line}/></g>`;
-  if (mode === "drying") s += `<g class="fx warm" fill="none" stroke="#ffb35c" stroke-width="2.4" stroke-linecap="round">${[-20, 0, 20].map(x => `<path d="M${f1(ox + x * u)} ${f1(oy + 2)}q-5 -6 0 -12t0 -12"/>`).join("")}</g>`;
-  if (mode === "washing" && !low && !brim) s += `<g class="fx drops" fill="#6fc3ff">${[-18, 0, 18].map((x, i) => `<path d="M${f1(bx + x * u)} ${f1(by - (i === 1 ? 10 : 4))}q3.5 6 0 8.5q-3.5 -2.5 0 -8.5Z"/>`).join("")}</g>`;
-  if (mode === "emptying" && kind !== "charger") s += `<g class="fx swirl" style="transform-origin:${bx}px ${by}px" fill="none" stroke="#ffd166" stroke-width="2.4" stroke-linecap="round" transform-origin="${bx} ${by}"><path d="M${f1(bx - 12 * u)} ${f1(by - 5 * u)}a${f1(13 * u)} ${f1(13 * u)} 0 0 1 ${f1(23 * u)} -2"/><path d="M${f1(bx + 12 * u)} ${f1(by + 5 * u)}a${f1(13 * u)} ${f1(13 * u)} 0 0 1 ${f1(-23 * u)} 2"/></g>`;
+  if (mode === "charging") s += fxBolt(ox, oy - 5, u);
+  if (mode === "drying") s += fxWarm(ox, oy + 2, u);
+  if (mode === "washing" && !low && !brim) s += fxDrops(bx, by, u);
+  if (mode === "emptying" && kind !== "charger") s += fxSwirl(bx, by, u);
   d.svg = s;
   return d;
 };
@@ -191,6 +196,44 @@ const robotArt = (mode, kind = "wash", dry = false, full = false) => {
   return svg([-2, rb.y - 34, 180, rb.h + 42], s);
 };
 
+// ---- your own photo instead of the drawing (pictures: in the config). Nothing is known about what's where in a photo, so what the
+// robot is doing shows in the strip above it, and the tank warnings as badges in the corner ----
+const isHome = (mode, kind) => kind !== "none" && ["docked", "charging", "washing", "drying", "emptying"].includes(mode);
+const checkPictures = p => {   // one path for everything, or { dock, robot }; anything else is left out, so a typo keeps the drawing
+  const one = v => { if (v == null) return null; if (typeof v === "string" && /^(\/(?!\/)|https?:\/\/|data:image\/)/i.test(v.trim())) return v.trim();
+    console.warn("Roborock Buddy: pictures needs a path such as /local/robot/dock.webp, not", v); return null; };
+  const all = typeof p === "object" && p ? null : one(p), dock = all || one(p?.dock), robot = all || one(p?.robot);
+  return dock || robot ? { dock: dock || robot, robot: robot || dock } : null;
+};
+const PHOTOS = new Map();   // path -> { src, w, h } once it has loaded, or the promise for it
+const loadPhoto = src => {
+  if (!PHOTOS.has(src)) PHOTOS.set(src, new Promise(done => {
+    const i = new Image();
+    i.onload = () => { const ph = { src, w: i.naturalWidth || 1, h: i.naturalHeight || 1 }; PHOTOS.set(src, ph); done(ph); };
+    i.onerror = () => { console.warn("Roborock Buddy: couldn't load the picture", src.slice(0, 200)); PHOTOS.delete(src); done(null); };   // the next redraw tries again
+    i.src = src;
+  }));
+  return PHOTOS.get(src);
+};
+// a light behind it in the colour of the robot's state, so a black robot stands out on a dark card, and a shadow that puts it on the floor
+const PHOTO_DEFS = `<defs><radialGradient id="rbbBack"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".55" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<radialGradient id="rbbTint"><stop offset="0" class="tintstop" stop-opacity=".42"/><stop offset=".6" class="tintstop" stop-opacity=".13"/><stop offset="1" class="tintstop" stop-opacity="0"/></radialGradient>
+<radialGradient id="rbbFloor"><stop offset=".3" stop-color="#000" stop-opacity=".6"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>`;
+const photoArt = (ph, mode, kind, dry, full) => {
+  const home = isHome(mode, kind), W = 200, top = 36, s = Math.min((home ? 172 : 180) / ph.w, (home ? 200 : 130) / ph.h), w = ph.w * s, h = ph.h * s, x = (W - w) / 2, mid = W / 2, floor = top + h;
+  const oval = (cx, cy, rx, ry, fill) => `<ellipse cx="${f1(cx)}" cy="${f1(cy)}" rx="${f1(rx)}" ry="${f1(ry)}" fill="url(#${fill})"/>`;
+  const light = oval(mid, top + h * (home ? 0.45 : 0.5), w * (home ? 0.92 : 0.68), h * (home ? 0.7 : 1), "rbbTint") + oval(mid, top + h * 0.46, w * (home ? 0.74 : 0.56), h * (home ? 0.58 : 0.78), "rbbBack")
+    + oval(mid, floor - w * (home ? 0.1 : 0.09), w * 0.58, w * (home ? 0.17 : 0.13), "rbbFloor");
+  const fx = !home ? "" : mode === "charging" ? fxBolt(mid, top - 18, 1) : mode === "drying" ? fxWarm(mid, top - 6, 1) : mode === "washing" ? fxDrops(mid, top - 14, 1) : mode === "emptying" ? fxSwirl(mid, top - 19, 0.9) : "";
+  // cleaning: rings spread over the floor. A photo can face either way, so nothing here points in a direction
+  const rings = mode === "cleaning" ? `<g class="fx rings" fill="none" stroke="var(--tint,#6fc3ff)" stroke-width="1.6">${[0, 1, 2].map(() => `<ellipse cx="${mid}" cy="${f1(floor - h * 0.3)}" rx="${f1(w * 0.5)}" ry="${f1(h * 0.36)}"/>`).join("")}</g>` : "";
+  const img = `<image href="${esc(ph.src)}" x="${f1(x)}" y="${top}" width="${f1(w)}" height="${f1(h)}"/>`;
+  return `<svg viewBox="0 0 ${W} ${f1(floor + (home ? 6 : 18))}" class="pic photo" aria-hidden="true">${PHOTO_DEFS}${light}${rings}<g class="${home || mode === "error" || kind === "none" && mode === "docked" ? "" : "bob"}">${img}</g>${fx}`
+    + (mode === "error" ? artWarn(mid, top - 17, 14) : "")
+    + (mode === "paused" ? `<g fill="#ffa600"><rect x="${mid - 7}" y="${top - 26}" width="5" height="18" rx="2"/><rect x="${mid + 2}" y="${top - 26}" width="5" height="18" rx="2"/></g>` : "")
+    + (dry ? artDryBadge(W - 20, 24) : "") + (full ? artFullBadge(W - 20, dry ? 64 : 24) : "") + `</svg>`;
+};
+
 // the built-in Clean look follows the Home Assistant theme
 const cleanCss = css => css.split("\n").map(l => /\.map \.hint/.test(l) ? l : l
   .replace(/#ffffff([0-9a-f]{2})\b/gi, (m, a) => `color-mix(in srgb, var(--fg) ${Math.round(parseInt(a, 16) / 2.55)}%, transparent)`)
@@ -220,6 +263,7 @@ const NATIVE_CSS = `
 ha-card { padding:16px; }
 ha-card::before { display:none; }
 .panel, .scene, .hero .scene { background:none; border:0; border-radius:0; padding:0; }
+.scene { overflow:visible; }   /* no box here, so nothing should cut off the light behind your own photo */
 .stats { gap:0; margin-top:12px; padding-top:12px; border-top:1px solid var(--divider-color,color-mix(in srgb, var(--fg) 12%, transparent)); }
 .stat { background:none; border:0; border-radius:0; padding:2px 8px; }
 .stat:first-child { padding-left:0; }
@@ -254,6 +298,8 @@ ha-card.compact .sceneinfo .life .g { width:32px; height:32px; }
 ha-card.compact .sceneinfo .life div { font-size:9.5px; }
 ha-card.compact .lbl { margin:10px 0 5px; font-size:10px; }
 ha-card.compact .maplaunch { padding:9px 12px; margin-top:8px; }
+ha-card.compact .camdock { margin-top:8px; }
+ha-card.compact .camnote { margin-top:5px; font-size:11.5px; }
 ha-card.compact .maplaunch b { font-size:13.5px; }
 ha-card.compact .maplaunch small { font-size:11.5px; }
 ha-card.compact .stats { margin-top:8px; padding-top:8px; }
@@ -310,6 +356,9 @@ button.nametag { border:0; cursor:pointer; font-family:inherit; } button.nametag
 .pic .fx.dust .puff { opacity:0; transform-box:fill-box; transform-origin:center; animation:puff 1.8s ease-out infinite; }
 .pic .fx.dust .l { --dx:-34px; } .pic .fx.dust .r { --dx:34px; }
 @keyframes puff { 0% { opacity:0; transform:translate(0,0) scale(.5); } 20% { opacity:1; } 100% { opacity:0; transform:translate(var(--dx),-12px) scale(1.25); } }
+.pic .tintstop { stop-color:var(--tint,#6fc3ff); transition:stop-color .4s; }
+.pic .fx.rings ellipse { opacity:0; transform-box:fill-box; transform-origin:center; animation:ring 3.6s ease-out infinite; } .pic .fx.rings ellipse:nth-child(2) { animation-delay:1.2s; } .pic .fx.rings ellipse:nth-child(3) { animation-delay:2.4s; }
+@keyframes ring { 0% { opacity:.75; transform:scale(.8); } 100% { opacity:0; transform:scale(1.32); } }
 .pic .fx.bolt, .pic .led, .pic .fx.alertb { animation:blink 1.6s ease-in-out infinite; }
 @keyframes spin { to { transform:rotate(360deg); } }
 @keyframes roam { from { transform:translateX(-10px); } to { transform:translateX(14px); } }
@@ -441,9 +490,17 @@ button ha-icon { --mdc-icon-size:20px; }
 .mpop .panel > .stats { margin-top:12px; }
 .mpop .panel > #schedwrap .lbl { margin-top:14px; }
 .acts.cam { grid-template-columns:1.5fr 1fr 1fr 1fr; }
-.camview { flex:1; min-height:0; display:grid; align-items:center; overflow:auto; border-radius:14px; background:#000; } .camview > * { display:block; width:100%; min-width:0; }
-.camview .none { padding:24px; text-align:center; color:#fff; font-size:15px; line-height:1.5; box-sizing:border-box; }
-.camnote { font-size:12.5px; color:var(--muted); line-height:1.4; }
+.acts #camB[aria-expanded="true"] { background:var(--fg); color:#0b1a2e; border-color:var(--fg); }
+/* the camera opens under the robot's picture. The box keeps its size while the stream starts; Home Assistant's players read --video-max-height, so any picture shape fits inside it */
+.camdock { position:relative; flex:none; margin-top:14px; scroll-margin:calc(var(--header-height,56px) + 12px) 0 12px; }
+.camview { container-type:size; --video-max-height:100cqh; width:100%; aspect-ratio:16/9; max-height:min(60vh,460px); display:grid; grid-template:100% / 100%; overflow:hidden; border-radius:16px; background:#000; }
+.camview > * { display:block; min-width:0; min-height:0; --ha-card-background:#000; --ha-card-border-width:0; --ha-card-border-radius:0; --ha-card-box-shadow:none; }
+.camview .none { place-self:center; padding:24px; text-align:center; color:white; font-size:15px; line-height:1.5; box-sizing:border-box; }
+.camtag, .camx { position:absolute; top:10px; z-index:1; color:white; background:rgba(0,0,0,.6); }
+.camtag { left:10px; display:flex; align-items:center; gap:6px; padding:5px 11px 5px 8px; border-radius:999px; font-size:12px; font-weight:700; pointer-events:none; } .camtag ha-icon { --mdc-icon-size:16px; }
+.camx { right:10px; width:44px; height:44px; padding:0; display:grid; place-items:center; border-radius:50%; } .camx ha-icon { --mdc-icon-size:24px; }
+.camx:focus-visible, .acts #camB:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+.camnote { margin-top:8px; font-size:12.5px; color:var(--muted); line-height:1.4; }
 .maplaunch { margin-top:14px; display:flex; align-items:center; gap:14px; padding:16px 18px; border-radius:16px; text-align:left; background:var(--fg); color:#0b1a2e; border:0; box-shadow:0 2px 8px #0003; }
 .maplaunch > ha-icon { --mdc-icon-size:34px; color:var(--tint,#6fc3ff); }
 .maplaunch span { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
@@ -554,7 +611,7 @@ const I18N_OBS = { childList: true, subtree: true, characterData: true, attribut
 class RobotVacCard extends HTMLElement {
   constructor() { super(); this._config = {}; this._sel = new Set(); this._rooms = null; }
   setConfig(c) {
-    const old = this._config && this._look(); this._config = { bin_every: 2, ...c }; this._areas = Map3D.checkAreas(c?.map_areas); this._m3src = null; if (this._built) this._sync3d();
+    const old = this._config && this._look(); this._config = { bin_every: 2, ...c }; this._areas = Map3D.checkAreas(c?.map_areas); this._pics = checkPictures(c?.pictures); this._m3src = null; if (this._built) this._sync3d();
     if (old && old !== this._look() && this._hass) this._render();
   }
   _look() { return String(this._config?.style || "").toLowerCase() === "native" ? "native" : "clean"; }   // style: native, anything else is the normal look
@@ -566,7 +623,7 @@ class RobotVacCard extends HTMLElement {
     if (this._built) this._sync3d();
   }
   // ---- the robot's camera: any camera entity on the robot's device (camera: camera.x picks one). Home Assistant's own player shows it, and
-  // it's only made while the pop-up is open, because the robot films for as long as someone is watching ----
+  // it opens under the robot's picture and is only made while it's open, because the robot films for as long as someone is watching ----
   _camId() {
     if (this._config.camera === false) return null;
     if (this._config.camera) return String(this._config.camera);
@@ -574,20 +631,22 @@ class RobotVacCard extends HTMLElement {
     return (list.find(x => x.platform === "roborock_camera") || list[0])?.entity_id || null;
   }
   async _camOpen() {
-    const r = this.shadowRoot, id = this._camId(), box = r.getElementById("camview"), say = t => { box.innerHTML = `<div class="none">${t}</div>`; };
-    this._camClose(); const turn = this._camTurn = (this._camTurn || 0) + 1;
-    r.getElementById("camov").hidden = false; r.getElementById("camX").focus();
+    const r = this.shadowRoot, id = this._camId(), box = r.getElementById("camview"), say = t => { box.innerHTML = `<div class="none" role="status">${t}</div>`; };
+    this._camClose(); const turn = this._camTurn = (this._camTurn || 0) + 1, dock = r.getElementById("camdock");
+    dock.hidden = false; r.getElementById("camB").setAttribute("aria-expanded", "true");
+    dock.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });   // on a phone the button sits below the picture
     if (!this._st(id) && this._hass.states[id]?.state !== "unknown") { say("The camera isn't available right now."); return; }
     say("Starting the camera…");
     try {
       const helpers = await window.loadCardHelpers(), el = helpers.createCardElement({ type: "picture-entity", entity: id, camera_view: "live", fit_mode: "contain", show_name: false, show_state: false, tap_action: { action: "none" }, hold_action: { action: "none" } });
-      if (turn !== this._camTurn || r.getElementById("camov").hidden) return;   // closed again while it was loading
+      if (turn !== this._camTurn || dock.hidden) return;   // closed again while it was loading
       el.hass = this._hass; this._camEl = el; box.replaceChildren(el);
     } catch (x) { console.warn("Roborock Buddy: the camera couldn't be shown.", x); if (turn === this._camTurn) say("Couldn't show the camera."); }
   }
   _camClose() {
-    const r = this.shadowRoot, ov = r?.getElementById("camov"); if (!ov) return;
-    this._camTurn = (this._camTurn || 0) + 1; this._camEl = null; r.getElementById("camview").replaceChildren(); ov.hidden = true;
+    const r = this.shadowRoot, dock = r?.getElementById("camdock"); if (!dock) return;
+    this._camTurn = (this._camTurn || 0) + 1; this._camEl = null; r.getElementById("camview").replaceChildren(); dock.hidden = true;
+    r.getElementById("camB").setAttribute("aria-expanded", "false");
   }
   disconnectedCallback() { this._drop3d(); this._camClose(); }
   // languages: translate the card's own text after it draws, and keep watching for anything it redraws
@@ -762,6 +821,8 @@ class RobotVacCard extends HTMLElement {
       <div class="body">
         <div class="panel"><div class="scene" id="scene"><div class="sceneart"><button class="nametag" id="nameBtn" title="Name your robot"><ha-icon icon="mdi:robot-vacuum"></ha-icon><span id="robotName"></span><ha-icon class="pen" icon="mdi:pencil"></ha-icon></button><div id="art"></div></div>
           <div class="sceneinfo"><div id="dockbox" hidden><div class="lbl">Dock</div><div class="chips" id="dock2"></div></div><div class="lbl">Care</div><div class="life" id="life"></div></div></div>
+          <section class="camdock" id="camdock" aria-label="Robot camera" hidden><div class="camview" id="camview"></div><span class="camtag"><ha-icon icon="mdi:video-outline"></ha-icon>Robot camera</span>
+            <button class="camx" id="camX" title="Close" aria-label="Close"><ha-icon icon="mdi:close"></ha-icon></button><div class="camnote">Only one person can watch at a time. Closing this turns the camera off.</div></section>
           <div class="lbl">Rooms</div><div class="rooms" id="rooms"><span class="setup">Loading rooms…</span></div>
           <div class="gorow"><button class="go" id="clean" disabled><ha-icon icon="mdi:gesture-tap"></ha-icon><span id="cleanT">Pick rooms to clean</span></button><button class="zbtn" id="zoneBtn" hidden title="Draw boxes on the map and clean just those"><ha-icon icon="mdi:selection-drag"></ha-icon><span>Zone</span></button></div>
           <div class="map" id="map">${this._noMap()}</div></div>
@@ -770,7 +831,7 @@ class RobotVacCard extends HTMLElement {
             <button class="main" id="start"><ha-icon id="startI" icon="mdi:play"></ha-icon><span id="startT">Clean all</span></button>
             <button id="dock"><ha-icon icon="mdi:home-import-outline"></ha-icon>Dock</button>
             <button id="find"><ha-icon icon="mdi:map-marker-radius-outline"></ha-icon>Find</button>
-            <button id="camB" hidden><ha-icon icon="mdi:video-outline"></ha-icon>Camera</button>
+            <button id="camB" aria-expanded="false" aria-controls="camdock" hidden><ha-icon icon="mdi:video-outline"></ha-icon>Camera</button>
           </div>
           <div class="stats">
             <div class="stat"><ha-icon icon="mdi:texture-box"></ha-icon><div><span>Area</span><b id="area">–</b></div></div>
@@ -864,12 +925,9 @@ class RobotVacCard extends HTMLElement {
     if (window.ResizeObserver) new ResizeObserver(() => { this._sync3d(); this._zoneDraw(); this._rulesDraw(); }).observe(mp);
     r.getElementById("zoneBtn").onclick = () => this._zoneMode(!this._zoning);
     r.getElementById("find").onclick = vac("locate");
-    const cam = document.createElement("div"); cam.className = "mov"; cam.id = "camov"; cam.hidden = true;
-    cam.innerHTML = `<div class="movhead"><ha-icon icon="mdi:video-outline"></ha-icon><b>Robot camera</b><button class="movx" id="camX" title="Close"><ha-icon icon="mdi:close"></ha-icon></button></div>
-      <div class="camview" id="camview"></div><div class="camnote">Only one person can watch at a time. Closing this turns the camera off.</div>`;
-    r.getElementById("card").append(cam);
-    r.getElementById("camB").onclick = () => this._camOpen(); r.getElementById("camX").onclick = () => this._camClose();
-    cam.addEventListener("keydown", e => { if (e.key === "Escape") this._camClose(); });
+    const camB = r.getElementById("camB"), cam = r.getElementById("camdock"), camShut = () => { this._camClose(); camB.focus({ preventScroll: true }); };
+    camB.onclick = () => cam.hidden ? this._camOpen() : this._camClose(); r.getElementById("camX").onclick = camShut;
+    [cam, camB].forEach(el => el.addEventListener("keydown", e => { if (e.key === "Escape" && !cam.hidden) camShut(); }));
     r.getElementById("clean").onclick = async () => {
       if (this._zoning) return this._zoneClean();
       const segs = [...this._sel].map(Number);
@@ -1508,12 +1566,14 @@ class RobotVacCard extends HTMLElement {
       : v.state !== "docked" ? "idle" : /wash/.test(status || "") ? "washing" : status === "emptying_the_bin" ? "emptying"
       : drying || status === "air_drying_stopping" ? "drying" : status === "charging" ? "charging" : "docked";
     this._dockLearn(status);
-    const kind = this._dockKind(), artBox = r.getElementById("art"), dry = [/water_shortage/, /clean_water_box|clean_box_empty/].some(re => this._st(this._find("binary_sensor", re))?.state === "on") || dockErr === "water_empty", full = this._st(this._find("binary_sensor", /dirty_water_box|dirty_box_full/))?.state === "on" || dockErr === "waste_water_tank_full", artKey = kind + "/" + mode + (dry ? "/dry" : "") + (full ? "/full" : "");
+    const kind = this._dockKind(), artBox = r.getElementById("art"), dry = [/water_shortage/, /clean_water_box|clean_box_empty/].some(re => this._st(this._find("binary_sensor", re))?.state === "on") || dockErr === "water_empty", full = this._st(this._find("binary_sensor", /dirty_water_box|dirty_box_full/))?.state === "on" || dockErr === "waste_water_tank_full", artKey = kind + "/" + mode + (dry ? "/dry" : "") + (full ? "/full" : ""), own = this._pics?.[isHome(mode, kind) ? "dock" : "robot"] || "";
     const dv = h.devices?.[h.entities?.[this._v]?.device_id];   // the robot's own name (renamed from the card = device name_by_user)
     r.getElementById("robotName").textContent = this._config.robot_name || dv?.name_by_user || dv?.name || a.friendly_name || "Robot";
-    if (artBox.dataset.k !== artKey) {
-      artBox.dataset.k = artKey;
-      artBox.innerHTML = robotArt(mode, kind, dry, full);
+    if (artBox.dataset.k !== artKey + own) {
+      artBox.dataset.k = artKey + own;
+      const draw = ph => { if (artBox.dataset.k === artKey + own) artBox.innerHTML = ph ? photoArt(ph, mode, kind, dry, full) : robotArt(mode, kind, dry, full); };   // no photo, or it didn't load: the drawing
+      const ph = own && loadPhoto(own);
+      if (ph instanceof Promise) ph.then(draw); else draw(ph);
     }
     const pg = r.getElementById("prog"); pg.hidden = !(v.state === "cleaning" && prog > 0);
     r.getElementById("progbar").style.width = `${Math.min(100, prog || 0)}%`;
@@ -1556,7 +1616,7 @@ class RobotVacCard extends HTMLElement {
     r.getElementById("startT").textContent = busy ? "Pause" : paused ? "Resume" : "Clean all";
     r.getElementById("dock").disabled = v.state === "docked";
 
-    const camOn = !!this._camId(); r.getElementById("camB").hidden = !camOn; r.querySelector(".acts").classList.toggle("cam", camOn); if (this._camEl) this._camEl.hass = h;
+    const camOn = !!this._camId(); r.getElementById("camB").hidden = !camOn; r.querySelector(".acts").classList.toggle("cam", camOn); if (!camOn && !r.getElementById("camdock").hidden) this._camClose(); if (this._camEl) this._camEl.hass = h;
     this._seg("fan", a.fan_speed_list || [], a.fan_speed, f => this._call("vacuum", "set_fan_speed", { fan_speed: f }, { entity_id: this._v }));
 
     // mop: the Roborock integration's own selects on this device
